@@ -87,6 +87,7 @@ async fn host(srv: &Running) -> Host {
         name: "e2e-host".into(),
         require_consent: true,
         auto_permissions: Permissions::default(),
+        audit: None,
     };
     let (handle, mut ev) = start_host(node.clone(), policy, media, true);
     tokio::spawn(async move {
