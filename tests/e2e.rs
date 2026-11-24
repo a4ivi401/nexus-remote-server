@@ -3,7 +3,8 @@
 
 use nexus_capture::{Capturer, TestPattern};
 use nexus_codec::EncoderSettings;
-use nexus_core::host::{HostEvent, HostHandle, HostPolicy, start_host};
+use nexus_core::config::BookEntry;
+use nexus_core::host::{HostEvent, HostHandle, HostPolicy, TrustedDevice, start_host};
 use nexus_core::identity::Identity;
 use nexus_core::media::MediaFactory;
 use nexus_core::node::Node;
@@ -11,6 +12,7 @@ use nexus_core::rendezvous::{RdvClient, RdvConfig, RdvStatus};
 use nexus_core::viewer::{
     ConnectError, ConnectParams, PathKind, Route, ViewerCmd, ViewerSession, connect,
 };
+use nexus_core::wakeup;
 use nexus_input::{Injector, Rect};
 use nexus_proto::identity::{DeviceId, Fingerprint};
 use nexus_proto::p2p::{Input, Permissions};
@@ -295,4 +297,99 @@ async fn stable_device_ids() {
         .await
         .unwrap();
     assert_eq!(a, b);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn wake_by_id_through_a_lan_host() {
+    let srv = server(&[]).await;
+    // A computer in the target's LAN, reachable only through the server.
+    let relay = host(&srv).await;
+    let sent: Arc<Mutex<Vec<nexus_proto::wol::MacAddr>>> = Arc::default();
+    let s2 = sent.clone();
+    relay.handle.set_wake_sender(Arc::new(move |mac, _| {
+        s2.lock().unwrap().push(mac);
+        Ok(1)
+    }));
+    let (v, rdv) = viewer(&srv).await;
+    relay.handle.set_trusted(vec![TrustedDevice {
+        fingerprint: v.identity.fingerprint().to_hex(),
+        name: "me".into(),
+        added: 0,
+        ask_consent: false,
+        require_password: false,
+        permissions: Permissions {
+            view: false,
+            control: false,
+            clipboard: false,
+            files: false,
+            wake: true,
+        },
+    }]);
+
+    let entry = |name: &str, id: u32, fp: Fingerprint, macs: Vec<String>| BookEntry {
+        name: name.into(),
+        addr: None,
+        fingerprint: fp.to_hex(),
+        device_id: Some(id),
+        macs,
+        wake_via: None,
+    };
+    let relay_entry = entry(
+        "lan-pc",
+        relay.id.0,
+        relay.node.identity.fingerprint(),
+        vec![],
+    );
+    let target = entry(
+        "sleeping-nas",
+        111_111_111,
+        Identity::generate().unwrap().fingerprint(),
+        vec!["02:aa:bb:cc:dd:ee".into()],
+    );
+
+    let report = wakeup::wake(&v, Some(&rdv), &target, Some(&relay_entry), "me")
+        .await
+        .unwrap();
+    assert!(matches!(report.remote, Some(Ok(()))), "{:?}", report.remote);
+    assert_eq!(sent.lock().unwrap().len(), 1);
+    assert_eq!(sent.lock().unwrap()[0].to_string(), "02:AA:BB:CC:DD:EE");
+
+    // No MAC known: refuse with a clear error instead of doing nothing.
+    let no_mac = entry(
+        "x",
+        222_222_222,
+        Identity::generate().unwrap().fingerprint(),
+        vec![],
+    );
+    assert!(
+        wakeup::wake(&v, Some(&rdv), &no_mac, None, "me")
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn presence_tracks_who_is_online() {
+    let srv = server(&[]).await;
+    let h = host(&srv).await;
+    let (_v, rdv) = viewer(&srv).await;
+    let ghost = DeviceId(123_456_789);
+    let up = rdv.presence(vec![h.id, ghost]).await.unwrap();
+    assert_eq!(up, vec![h.id]);
+
+    // The sleeping machine "wakes up": shows as online.
+    let target = BookEntry {
+        name: "t".into(),
+        addr: None,
+        fingerprint: h.node.identity.fingerprint().to_hex(),
+        device_id: Some(h.id.0),
+        macs: vec![],
+        wake_via: None,
+    };
+    assert!(wakeup::wait_online(Some(&rdv), None, &target, Duration::from_secs(5)).await);
+    let absent = BookEntry {
+        device_id: Some(ghost.0),
+        ..target
+    };
+    assert!(!wakeup::wait_online(Some(&rdv), None, &absent, Duration::from_millis(500)).await);
 }

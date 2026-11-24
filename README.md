@@ -16,6 +16,8 @@ It **cannot**:
 - log in to a computer, because it never learns one-time codes;
 - silently insert itself between two peers. Authentication is a PAKE bound to the TLS session, so a man-in-the-middle fails verification.
 
+The server **never sends Wake-on-LAN** either — it isn't on your LAN. Remote wake-up goes through one of your own Nexus computers in the target's network.
+
 It **does** see metadata: device IDs, public keys, IP addresses, who connects to whom, and relay traffic volume. It can also refuse service.
 
 ## Run
@@ -89,6 +91,7 @@ The end-to-end tests cover:
 - a host whose key changed against an address-book pin;
 - private mode with and without a token;
 - server key pinning and trust on first use;
-- IDs that stay the same across reconnects.
+- IDs that stay the same across reconnects;
+- remote Wake-on-LAN by ID through a computer in the target's network, and presence tracking.
 
 License: MIT OR Apache-2.0
