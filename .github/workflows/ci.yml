@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [master, "rewrite/**"]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest   # e2e tests build the real client (needs a desktop OS)
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: nexus-remote-server }
+      - uses: actions/checkout@v4
+        with: { repository: a4ivi401/nexus-protocol, path: nexus-protocol }
+      - uses: actions/checkout@v4
+        with: { repository: a4ivi401/nexus-remote-client, ref: rewrite/v3, path: nexus-remote-client }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: nexus-remote-server }
+      - working-directory: nexus-remote-server
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: nexus-remote-server }
+      - uses: actions/checkout@v4
+        with: { repository: a4ivi401/nexus-protocol, path: nexus-protocol }
+      - run: docker build -f nexus-remote-server/Dockerfile -t nexus-server .
