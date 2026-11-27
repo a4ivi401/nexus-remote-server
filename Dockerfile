@@ -1,7 +1,7 @@
 # Build context must be the PARENT directory containing both
 # nexus-remote-server/ and nexus-protocol/ (path dependency):
 #   docker build -f nexus-remote-server/Dockerfile -t nexus-server ..
-FROM rust:1.85-slim AS build
+FROM rust:1.97-slim AS build
 WORKDIR /src
 COPY nexus-protocol ./nexus-protocol
 COPY nexus-remote-server/Cargo.toml nexus-remote-server/Cargo.lock ./nexus-remote-server/
