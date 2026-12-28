@@ -35,9 +35,9 @@ jobs:
       - run: docker build -t nexus-server .
       - name: Starts and stops cleanly
         run: |
-          docker run -d --name n nexus-server
+          docker run -d --name nexus nexus-server
           sleep 3
-          docker logs n | grep -A1 "Server key"
-          docker stop -t 5 n
-          test "$(docker inspect -f '{{.State.ExitCode}}' n)" = 0
+          docker logs nexus | grep -A1 "Server key"
+          docker stop -t 5 nexus
+          test "$(docker inspect -f '{{.State.ExitCode}}' nexus)" = 0
       - run: sh -n deploy/install.sh && shellcheck deploy/install.sh
