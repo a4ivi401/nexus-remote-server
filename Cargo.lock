@@ -2114,7 +2114,7 @@ dependencies = [
 [[package]]
 name = "nexus-capture"
 version = "0.4.0"
-source = "git+https://github.com/a4ivi401/nexus-remote-client?branch=rewrite%2Fv3#0c226cb6f2cfcca93e50675fcdd34022158d71ec"
+source = "git+https://github.com/a4ivi401/nexus-remote-client?tag=v0.4.0#51ee4daeac20e65b32e68d3c672d944701e15792"
 dependencies = [
  "anyhow",
  "tracing",
@@ -2124,7 +2124,7 @@ dependencies = [
 [[package]]
 name = "nexus-codec"
 version = "0.4.0"
-source = "git+https://github.com/a4ivi401/nexus-remote-client?branch=rewrite%2Fv3#0c226cb6f2cfcca93e50675fcdd34022158d71ec"
+source = "git+https://github.com/a4ivi401/nexus-remote-client?tag=v0.4.0#51ee4daeac20e65b32e68d3c672d944701e15792"
 dependencies = [
  "anyhow",
  "openh264",
@@ -2135,7 +2135,7 @@ dependencies = [
 [[package]]
 name = "nexus-core"
 version = "0.4.0"
-source = "git+https://github.com/a4ivi401/nexus-remote-client?branch=rewrite%2Fv3#0c226cb6f2cfcca93e50675fcdd34022158d71ec"
+source = "git+https://github.com/a4ivi401/nexus-remote-client?tag=v0.4.0#51ee4daeac20e65b32e68d3c672d944701e15792"
 dependencies = [
  "anyhow",
  "arboard",
@@ -2163,7 +2163,7 @@ dependencies = [
 [[package]]
 name = "nexus-input"
 version = "0.4.0"
-source = "git+https://github.com/a4ivi401/nexus-remote-client?branch=rewrite%2Fv3#0c226cb6f2cfcca93e50675fcdd34022158d71ec"
+source = "git+https://github.com/a4ivi401/nexus-remote-client?tag=v0.4.0#51ee4daeac20e65b32e68d3c672d944701e15792"
 dependencies = [
  "anyhow",
  "enigo",

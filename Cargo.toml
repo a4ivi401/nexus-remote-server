@@ -25,10 +25,10 @@ rand = "0.10"
 
 [dev-dependencies]
 # End-to-end tests drive real clients against this server.
-nexus-core = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
-nexus-capture = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
-nexus-input = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
-nexus-codec = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
+nexus-core = { git = "https://github.com/a4ivi401/nexus-remote-client", tag = "v0.4.0" }
+nexus-capture = { git = "https://github.com/a4ivi401/nexus-remote-client", tag = "v0.4.0" }
+nexus-input = { git = "https://github.com/a4ivi401/nexus-remote-client", tag = "v0.4.0" }
+nexus-codec = { git = "https://github.com/a4ivi401/nexus-remote-client", tag = "v0.4.0" }
 
 [profile.dev.package."*"]
 opt-level = 2
