@@ -1,0 +1,8 @@
+[advisories]
+ignore = [
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1: only the AVX-512 backend, which needs a nightly compiler. We build on stable. Fixed in 5.1; spake2, opaque-ke and voprf still need 4.x." },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 comes in through elliptic-curve, a dependency of opaque-ke. Our cipher suite is Ristretto255 (curve25519-dalek), so its arithmetic is not used. Revisit when opaque-ke 5 is stable." },
+]
+
+[bans]
+multiple-versions = "allow"

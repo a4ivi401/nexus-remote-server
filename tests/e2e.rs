@@ -78,6 +78,7 @@ async fn host(srv: &Running) -> Host {
         displays: Arc::new(|| Ok(vec![TestPattern::display()])),
         capturer: Arc::new(|_| Ok(Box::new(TestPattern::new(320, 240, 30)) as Box<dyn Capturer>)),
         injector: Arc::new(move || Ok(Box::new(Recorder(l.clone())) as Box<dyn Injector>)),
+        clipboard: nexus_core::clipboard::MemoryClipboard::default().factory(),
         encoder: EncoderSettings {
             max_width: 1920,
             max_height: 1200,
@@ -392,4 +393,18 @@ async fn presence_tracks_who_is_online() {
         ..target
     };
     assert!(!wakeup::wait_online(Some(&rdv), None, &absent, Duration::from_millis(500)).await);
+}
+
+/// The same checks users run with `nexus selftest`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn selftest_passes() {
+    let srv = server(&["s3cret"]).await;
+    let mut names = Vec::new();
+    let ok = nexus_core::selftest::run(rdv_cfg(&srv, None, Some("s3cret")), None, |c| {
+        assert!(c.result.is_ok(), "{}: {:?}", c.name, c.result);
+        names.push(c.name);
+    })
+    .await;
+    assert!(ok);
+    assert_eq!(names.len(), 7, "{names:?}");
 }

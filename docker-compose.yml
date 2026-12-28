@@ -1,8 +1,6 @@
 services:
   nexus:
-    build:
-      context: ..
-      dockerfile: nexus-remote-server/Dockerfile
+    build: .
     restart: unless-stopped
     # Host networking avoids Docker's UDP NAT and gives the relay full speed.
     # On Docker Desktop (macOS/Windows) use the `ports:` mapping instead.
@@ -12,9 +10,10 @@ services:
     #   - "7701:7701/udp"
     environment:
       RUST_LOG: info,quinn=warn
-      # Private mode: only clients with one of these tokens can register.
-      # NEXUS_TOKENS: "change-me,another-token"
-      # NEXUS_MAX_RELAY: "1000"
+      # Private mode: only clients with one of these comma-separated tokens
+      # can register. Put NEXUS_TOKENS=... into .env next to this file.
+      NEXUS_TOKENS: ${NEXUS_TOKENS:-}
+      NEXUS_MAX_RELAY: ${NEXUS_MAX_RELAY:-1000}
     volumes:
       - nexus-data:/data
 

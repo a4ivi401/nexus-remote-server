@@ -22,23 +22,29 @@ It **does** see metadata: device IDs, public keys, IP addresses, who connects to
 
 ## Run
 
-### Docker
+Any small Linux VPS with a public IPv4 address works.
 
-The protocol crate is a sibling directory, so the build context is the **parent** directory:
-
-```
-dev/
-├── nexus-protocol/
-└── nexus-remote-server/
-```
+### Installer (systemd)
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/a4ivi401/nexus-remote-server/master/deploy/install.sh | sudo sh
+```
+
+It downloads the latest release (x86_64 or arm64), checks its SHA-256, installs a sandboxed systemd service and prints the **server key**. Run it again to update; the key and the IDs stay.
+
+For a private server, pass tokens: `... | sudo NEXUS_TOKENS=my-secret sh`. They are stored in `/etc/nexus-server.env`.
+
+### Docker
+
+```bash
+git clone https://github.com/a4ivi401/nexus-remote-server
 cd nexus-remote-server
+echo "NEXUS_TOKENS=my-secret" > .env      # optional: private server
 docker compose up -d --build
 docker compose logs nexus | grep -A2 "Server key"
 ```
 
-### Binary / systemd
+### From source
 
 ```bash
 cargo build --release
@@ -48,7 +54,17 @@ sudo systemctl enable --now nexus-server
 journalctl -u nexus-server | grep -A2 "Server key"
 ```
 
-Open **UDP 7700 and 7701** in the firewall or cloud security group.
+### Firewall and check
+
+Open **UDP 7700 and 7701** in the firewall *and* in the cloud provider's security group. Both are UDP; opening TCP does nothing.
+
+Then test the server from your own computer with the [client](https://github.com/a4ivi401/nexus-remote-client):
+
+```bash
+nexus selftest nexus.example.com [--token my-secret]
+```
+
+It registers two temporary clients and checks the direct connection, the relay, video, input and the clipboard.
 
 ### Options (flags or environment)
 
@@ -81,7 +97,7 @@ nexus host        # prints the ID and a one-time code
 ## Develop
 
 ```bash
-cargo test   # unit tests + end-to-end tests with real clients (needs ../nexus-remote-client)
+cargo test   # unit tests + end-to-end tests with real clients (macOS or Windows)
 ```
 
 The end-to-end tests cover:

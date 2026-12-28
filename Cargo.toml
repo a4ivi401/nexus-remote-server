@@ -1,8 +1,9 @@
 [package]
 name = "nexus-server"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/a4ivi401/nexus-remote-server"
 description = "Self-hosted rendezvous + relay server for Nexus Remote"
 rust-version = "1.88"
 
@@ -11,8 +12,7 @@ name = "nexus-server"
 path = "src/main.rs"
 
 [dependencies]
-# Switch to { git = "https://github.com/a4ivi401/nexus-protocol", tag = "v0.2.0", ... } once published.
-nexus-proto = { path = "../nexus-protocol", features = ["tokio", "quic"] }
+nexus-proto = { git = "https://github.com/a4ivi401/nexus-protocol", tag = "v0.3.3", features = ["tokio", "quic"] }
 anyhow = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -25,10 +25,10 @@ rand = "0.10"
 
 [dev-dependencies]
 # End-to-end tests drive real clients against this server.
-nexus-core = { path = "../nexus-remote-client/crates/nexus-core" }
-nexus-capture = { path = "../nexus-remote-client/crates/nexus-capture" }
-nexus-input = { path = "../nexus-remote-client/crates/nexus-input" }
-nexus-codec = { path = "../nexus-remote-client/crates/nexus-codec" }
+nexus-core = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
+nexus-capture = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
+nexus-input = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
+nexus-codec = { git = "https://github.com/a4ivi401/nexus-remote-client", branch = "rewrite/v3" }
 
 [profile.dev.package."*"]
 opt-level = 2

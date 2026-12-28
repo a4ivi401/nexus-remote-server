@@ -72,10 +72,12 @@ async fn main() -> Result<()> {
     println!("    {}", running.fingerprint.to_hex());
     println!("    short: {}", running.fingerprint);
 
+    // `docker stop` and systemd send SIGTERM.
+    let mut stop = std::pin::pin!(stop_signal());
     let mut stats = tokio::time::interval(std::time::Duration::from_secs(300));
     loop {
         tokio::select! {
-            _ = tokio::signal::ctrl_c() => break,
+            _ = &mut stop => break,
             _ = stats.tick() => {
                 let online = running.shared.online.lock().unwrap().len();
                 let r = running.shared.relay.stats();
@@ -83,6 +85,24 @@ async fn main() -> Result<()> {
             }
         }
     }
+    tracing::info!("shutting down");
     running.shutdown();
+    // Let the close frames out, so clients reconnect right away.
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     Ok(())
+}
+
+async fn stop_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = tokio::signal::ctrl_c() => {}
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }
