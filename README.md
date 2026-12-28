@@ -1,159 +1,113 @@
-<div align="center">
+# nexus-server
 
-# ✨ Nexus Remote Server
+The self-hosted server for [Nexus Remote](https://github.com/a4ivi401/nexus-remote-client). It lets computers connect to each other by ID over the internet. A single binary runs two services:
 
-**High-performance WebRTC Signaling & TURN Relay Server for Nexus Remote**
-
-[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-2021-orange?style=flat-square)](https://www.rust-lang.org/)
-[![Docker](https://img.shields.io/badge/docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
-
-**Axum · DashMap · coturn TURN Relay · WebRTC Signaling · Zero-Allocation Routing**
-
-</div>
-
----
-
-## 📋 Обзор
-
-**Nexus Remote Server** — сверхбыстрый и легковесный Signaling & Relay сервер для приложения удаленного рабочего стола Nexus Remote (аналог AnyDesk / TeamViewer).
-
-### Ключевые возможности:
-- **Уникальные 6-значные Session ID**: автоматическая генерация и коллизионная проверка при регистрации клиента.
-- **Интерактивный брокеринг подключений**: поддержка запросов на подключение (`connect_request`), подтверждения (`connect_response` / accept / reject) и уведомлений об отключении.
-- **Интеграция с coturn (TURN/STUN)**: динамическая генерация time-limited HMAC-SHA1 учетных данных (RFC 5766 / RFC 5389) для автоматического fallback на релей, если прямое P2P-соединение невозможно из-за Symmetric NAT / Firewall.
-- **Lock-free State Management**: многопоточное управление сессиями через `DashMap` и каналы `tokio::sync::mpsc`.
-- **E2E маршрутизация сигналов**: прозрачная пересылка SDP offer/answer и ICE candidates в реальном времени.
-- **Healthcheck & Метрики**: HTTP эндпоинт `/health` с количеством активных сессий и соединений.
-- **Docker Compose**: готовая конфигурация для развертывания сигнального сервера и coturn в изолированных контейнерах.
-
----
-
-## 🏗️ Архитектура
-
-```
-                           ┌────────────────────────┐
-                           │   Nexus Remote Server  │
-                           │     (Axum + Tokio)     │
-                           └───────────┬────────────┘
-                                       │ WebSocket (/ws)
-                ┌──────────────────────┴──────────────────────┐
-                ▼                                             ▼
-       ┌─────────────────┐                           ┌─────────────────┐
-       │  Client A (Host) │                           │ Client B (Viewer)│
-       │  Session: 849201 │                           │  Session: 193842 │
-       └────────┬────────┘                           └────────┬────────┘
-                │                                             │
-                │ 1. P2P Direct WebRTC (STUN / Host / Srflx)  │
-                ├─────────────────────────────────────────────┤
-                │                                             │
-                │ 2. Fallback: TURN Relay (coturn, UDP/TCP)   │
-                └──────────────────────┬──────────────────────┘
-                                       ▼
-                             ┌───────────────────┐
-                             │   coturn Server   │
-                             │ (Port 3478 / UDP) │
-                             └───────────────────┘
-```
-
-### Стек технологий
-
-| Компонент | Назначение |
-|---|---|
-| [axum 0.8](https://docs.rs/axum/) | Асинхронный HTTP/WebSocket сервер |
-| [tokio](https://tokio.rs/) | Асинхронный рантайм |
-| [dashmap](https://docs.rs/dashmap/) | Высокопроизводительный lock-free concurrent hash map |
-| [coturn](https://github.com/coturn/coturn) | Высокопроизводительный STUN / TURN сервер |
-| [hmac](https://docs.rs/hmac/) + [sha1](https://docs.rs/sha1/) | Генерация временных TURN-токенов |
-| [tracing](https://docs.rs/tracing/) | Структурированное асинхронное логирование |
-
----
-
-## 📡 Протокол сигналинга (JSON over WebSocket)
-
-### 1. Сообщения Клиент → Сервер
-
-| Тип (`type`) | Поля | Описание |
+| Service | Port | What it does |
 |---|---|---|
-| `register` | — | Зарегистрироваться на сервере и получить Session ID + TURN creds |
-| `connect_request` | `target_id: String` | Запросить подключение к удаленному клиенту |
-| `connect_response` | `requester_id: String`, `accepted: bool` | Принять или отклонить входящий запрос |
-| `signal` | `target_id: String`, `data: String` | Переслать WebRTC SDP / ICE payload пиру |
-| `disconnect` | `target_id: String` | Завершить сессию с пиром |
-| `ping` | — | Heartbeat ping |
-| `pong` | — | Heartbeat pong |
+| Rendezvous | **UDP 7700** (QUIC) | Gives each device a permanent 9-digit ID bound to its key, tracks who is online, and brokers connections. It exchanges addresses so peers can punch through NAT directly. |
+| Relay | **UDP 7701** | Fallback when no direct path exists (symmetric NAT, strict firewalls). Forwards encrypted QUIC packets as-is. |
 
-### 2. Сообщения Сервер → Клиент
+## What the server can and cannot do
 
-| Тип (`type`) | Поля | Описание |
-|---|---|---|
-| `registered` | `session_id: String`, `turn: TurnCredentials` | Успешная регистрация и выданные STUN/TURN реквизиты |
-| `connection_request` | `requester_id: String` | Входящий запрос на подключение от другого клиента |
-| `connection_accepted` | `peer_id: String` | Соединение подтверждено, можно начинать обмен SDP/ICE |
-| `connection_rejected` | `peer_id: String`, `reason: String` | Запрос отклонен (`"rejected"`, `"busy"`, `"not_found"`) |
-| `signal` | `from_id: String`, `data: String` | Входящий WebRTC сигнал от пира |
-| `peer_disconnected` | `peer_id: String` | Пир разорвал соединение |
-| `error` | `code: String`, `message: String` | Ошибка обработки запроса |
-| `ping` / `pong` | — | Heartbeat сообщения |
+The server is **untrusted by design** (see [PROTOCOL.md](https://github.com/a4ivi401/nexus-protocol/blob/master/PROTOCOL.md)).
 
----
+It **cannot**:
+- see screens, keystrokes or clipboard contents, since sessions are end-to-end encrypted with TLS 1.3 between the two computers;
+- log in to a computer, because it never learns one-time codes;
+- silently insert itself between two peers. Authentication is a PAKE bound to the TLS session, so a man-in-the-middle fails verification.
 
-## ⚙️ Конфигурация (.env)
+The server **never sends Wake-on-LAN** either — it isn't on your LAN. Remote wake-up goes through one of your own Nexus computers in the target's network.
 
-| Переменная | По умолчанию | Описание |
-|---|---|---|
-| `HOST` | `0.0.0.0` | IP-адрес для привязки сервера |
-| `PORT` | `3000` | Порт HTTP/WebSocket сервера |
-| `RUST_LOG` | `info` | Уровень логирования (`trace`, `debug`, `info`, `warn`, `error`) |
-| `TURN_SECRET` | `nexus-dev-secret` | Общий секрет (HMAC-SHA1) с coturn |
-| `TURN_HOST` | `127.0.0.1` | Публичный IP или домен TURN сервера |
-| `TURN_PORT` | `3478` | Порт STUN/TURN сервера |
-| `TURN_TTL` | `86400` | Время жизни TURN-учетных данных (в секундах) |
+It **does** see metadata: device IDs, public keys, IP addresses, who connects to whom, and relay traffic volume. It can also refuse service.
 
----
+## Run
 
-## 🚀 Запуск и Развертывание
+Any small Linux VPS with a public IPv4 address works.
 
-### Локальный запуск (Cargo)
+### Installer (systemd)
 
 ```bash
-# 1. Клонирование репозитория
-git clone https://github.com/a4ivi4/nexus-remote-server.git
+curl -fsSL https://raw.githubusercontent.com/a4ivi401/nexus-remote-server/master/deploy/install.sh | sudo sh
+```
+
+It downloads the latest release (x86_64 or arm64), checks its SHA-256, installs a sandboxed systemd service and prints the **server key**. Run it again to update; the key and the IDs stay.
+
+For a private server, pass tokens: `... | sudo NEXUS_TOKENS=my-secret sh`. They are stored in `/etc/nexus-server.env`.
+
+### Docker
+
+```bash
+git clone https://github.com/a4ivi401/nexus-remote-server
 cd nexus-remote-server
-
-# 2. Настройка переменных окружения
-cp .env.example .env
-
-# 3. Запуск тестов
-cargo test
-
-# 4. Запуск сервера в Release режиме
-cargo run --release
+echo "NEXUS_TOKENS=my-secret" > .env      # optional: private server
+docker compose up -d --build
+docker compose logs nexus | grep -A2 "Server key"
 ```
 
-### Развертывание через Docker Compose
+### From source
 
 ```bash
-# Сборка и запуск сигнального сервера и coturn
-docker compose up -d --build
-
-# Просмотр логов
-docker compose logs -f
-
-# Проверка healthcheck
-curl http://localhost:3000/health
+cargo build --release
+sudo install target/release/nexus-server /usr/local/bin/
+sudo cp deploy/nexus-server.service /etc/systemd/system/
+sudo systemctl enable --now nexus-server
+journalctl -u nexus-server | grep -A2 "Server key"
 ```
 
----
+### Firewall and check
 
-## 🔒 Безопасность и End-to-End шифрование
+Open **UDP 7700 and 7701** in the firewall *and* in the cloud provider's security group. Both are UDP; opening TCP does nothing.
 
-- **Zero Data Retention**: Сигнальный сервер не сохраняет историю сообщений и передаваемые медиа-данные.
-- **E2EE Payload**: Поле `data` в сообщениях `signal` передает непрозрачный для сервера payload (включая зашифрованные метаданные и WebRTC SDP).
-- **Time-Limited TURN Tokens**: Учетные данные к релею coturn генерируются индивидуально для каждой сессии с ограниченным сроком действия (TTL).
+Then test the server from your own computer with the [client](https://github.com/a4ivi401/nexus-remote-client):
 
----
+```bash
+nexus selftest nexus.example.com [--token my-secret]
+```
 
-## 📄 Лицензия
+It registers two temporary clients and checks the direct connection, the relay, video, input and the clipboard.
 
-MIT © [a4ivi4](https://github.com/a4ivi4)
+### Options (flags or environment)
+
+| Flag | Env | Default | Meaning |
+|---|---|---|---|
+| `--data` | `NEXUS_DATA` | `./data` | Directory for `server.key` (keep it secret and back it up) and `devices.json` (the ID registry) |
+| `--rdv-bind` | `NEXUS_RDV_BIND` | `0.0.0.0:7700` | Rendezvous bind address |
+| `--relay-bind` | `NEXUS_RELAY_BIND` | `0.0.0.0:7701` | Relay bind address |
+| `--relay-public` | `NEXUS_RELAY_PUBLIC` | same host as rendezvous | Relay address announced to clients, if the relay is elsewhere |
+| `--tokens` | `NEXUS_TOKENS` | *(open)* | **Private mode**: comma-separated tokens. Only clients presenting one can register. |
+| `--max-relay` | `NEXUS_MAX_RELAY` | `1000` | Maximum concurrent relay sessions |
+
+If you lose `server.key`, clients that pinned it will refuse to connect until you re-pin. If you lose `devices.json`, everyone gets a new ID.
+
+## Point clients at the server
+
+In the app, open **Server**:
+
+1. Enter the address, e.g. `nexus.example.com` (port 7700 is the default).
+2. Optionally paste the **server key** that `nexus-server` printed at startup. If you leave it empty, the client trusts the key on the first connection and pins it from then on.
+3. Click **Save & connect**. Your 9-digit ID appears.
+
+From the CLI:
+
+```bash
+nexus server nexus.example.com --key <64-hex-key> [--token <token>]
+nexus host        # prints the ID and a one-time code
+```
+
+## Develop
+
+```bash
+cargo test   # unit tests + end-to-end tests with real clients (macOS or Windows)
+```
+
+The end-to-end tests cover:
+- connecting by ID directly and through the relay, with video and input flowing;
+- a target that is offline;
+- a wrong code over the relay;
+- a host whose key changed against an address-book pin;
+- private mode with and without a token;
+- server key pinning and trust on first use;
+- IDs that stay the same across reconnects;
+- remote Wake-on-LAN by ID through a computer in the target's network, and presence tracking.
+
+License: MIT OR Apache-2.0

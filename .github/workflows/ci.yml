@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [master, "rewrite/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest # e2e tests build the real client, which needs a desktop OS
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans sources
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nexus-server .
+      - name: Starts and stops cleanly
+        run: |
+          docker run -d --name nexus nexus-server
+          sleep 3
+          docker logs nexus | grep -A1 "Server key"
+          docker stop -t 5 nexus
+          test "$(docker inspect -f '{{.State.ExitCode}}' nexus)" = 0
+      - run: sh -n deploy/install.sh && shellcheck deploy/install.sh

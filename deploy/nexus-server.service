@@ -1,0 +1,23 @@
+[Unit]
+Description=Nexus Remote rendezvous + relay server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/nexus-server --data /var/lib/nexus-server
+Environment=RUST_LOG=info,quinn=warn
+# Optional settings, e.g. NEXUS_TOKENS=change-me (see README)
+EnvironmentFile=-/etc/nexus-server.env
+DynamicUser=yes
+StateDirectory=nexus-server
+StateDirectoryMode=0700
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

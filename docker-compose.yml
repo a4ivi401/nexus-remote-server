@@ -1,35 +1,21 @@
 services:
-  signaling:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: nexus-signaling
+  nexus:
+    build: .
     restart: unless-stopped
-    ports:
-      - "${PORT:-3000}:3000"
+    # Host networking avoids Docker's UDP NAT and gives the relay full speed.
+    # On Docker Desktop (macOS/Windows) use the `ports:` mapping instead.
+    network_mode: host
+    # ports:
+    #   - "7700:7700/udp"
+    #   - "7701:7701/udp"
     environment:
-      - HOST=0.0.0.0
-      - PORT=3000
-      - TURN_SECRET=${TURN_SECRET:-nexus-dev-secret}
-      - TURN_HOST=${TURN_HOST:-127.0.0.1}
-      - TURN_PORT=${TURN_PORT:-3478}
-      - TURN_TTL=${TURN_TTL:-86400}
-      - RUST_LOG=${RUST_LOG:-info}
-    depends_on:
-      - turn
-
-  turn:
-    image: coturn/coturn:latest
-    container_name: nexus-turn
-    restart: unless-stopped
-    ports:
-      - "3478:3478/tcp"
-      - "3478:3478/udp"
-      - "49152-49200:49152-49200/udp"
+      RUST_LOG: info,quinn=warn
+      # Private mode: only clients with one of these comma-separated tokens
+      # can register. Put NEXUS_TOKENS=... into .env next to this file.
+      NEXUS_TOKENS: ${NEXUS_TOKENS:-}
+      NEXUS_MAX_RELAY: ${NEXUS_MAX_RELAY:-1000}
     volumes:
-      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
-    command:
-      - "-c"
-      - "/etc/coturn/turnserver.conf"
-      - "--static-auth-secret=${TURN_SECRET:-nexus-dev-secret}"
-      - "--realm=nexus-remote"
+      - nexus-data:/data
+
+volumes:
+  nexus-data:
